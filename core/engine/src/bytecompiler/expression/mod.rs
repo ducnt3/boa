@@ -230,7 +230,12 @@ impl ByteCompiler<'_> {
 
                 if self.is_async() {
                     self.bytecode.emit_await(dst.variable());
-                    self.bytecode.emit_pop();
+                    let resume_kind = self.register_allocator.alloc();
+                    self.pop_into_register(&resume_kind);
+                    self.pop_into_register(dst);
+                    self.generator_next(dst, &resume_kind);
+                    self.register_allocator.dealloc(resume_kind);
+                    self.push_from_register(dst);
                 } else {
                     self.push_from_register(dst);
                 }

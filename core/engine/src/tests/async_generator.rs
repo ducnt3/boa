@@ -194,3 +194,30 @@ fn cross_realm_async_generator_yield() {
         "iter result prototype should be generator realm's Object.prototype"
     );
 }
+
+#[test]
+fn yield_star_return_rejected_value_rejects() {
+    run_test_actions([
+        TestAction::run(indoc! {r#"
+            var out = "pending";
+            async function* gen() {
+                yield* {
+                    [Symbol.asyncIterator]() { return this; },
+                    async next() { return { value: 1, done: false }; },
+                    return() { return { value: Promise.reject("boom"), done: true }; },
+                };
+            }
+            (async () => {
+                const it = gen();
+                await it.next();
+                try {
+                    out = "RESOLVED:" + JSON.stringify(await it.return("x"));
+                } catch (e) {
+                    out = "REJECTED:" + e;
+                }
+            })();
+        "#}),
+        TestAction::inspect_context(|ctx| ctx.run_jobs().unwrap()),
+        TestAction::assert_eq("out", js_str!("REJECTED:boom")),
+    ]);
+}
